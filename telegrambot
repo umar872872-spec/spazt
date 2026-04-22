@@ -1,0 +1,66 @@
+import asyncio
+import os
+from datetime import datetime
+from PIL import Image, ImageDraw
+from aiogram import Bot, Dispatcher, types
+from aiogram.filters import Command
+
+BOT_TOKEN = os.environ.get("BOT_TOKEN")
+
+if not BOT_TOKEN:
+    raise ValueError("BOT_TOKEN environment variable not set")
+
+SLIDES_DIR = "slides"
+if not os.path.exists(SLIDES_DIR):
+    os.makedirs(SLIDES_DIR)
+
+bot = Bot(token=BOT_TOKEN)
+dp = Dispatcher()
+
+def make_slide(text, filename):
+    img = Image.new('RGB', (1000, 600), color='white')
+    draw = ImageDraw.Draw(img)
+    draw.text((50, 50), text[:200], fill='black')
+    draw.text((50, 550), datetime.now().strftime('%d.%m.%Y'), fill='gray')
+    filepath = os.path.join(SLIDES_DIR, filename)
+    img.save(filepath)
+    return filepath
+
+@dp.message(Command("start"))
+async def start(msg):
+    await msg.reply("🎓 Slayd Bot\n\n/slide matn - slayd yaratish\n/view nom - slaydni ko'rish\n/list - barcha slaydlar")
+
+@dp.message(Command("slide"))
+async def slide(msg):
+    text = msg.text.replace("/slide", "").strip()
+    if not text:
+        await msg.reply("❌ Matn yoz: /slide salom dunyo")
+        return
+    name = f"slayd_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
+    path = make_slide(text, name)
+    await msg.reply_photo(types.FSInputFile(path), caption=f"✅ {name}")
+
+@dp.message(Command("view"))
+async def view(msg):
+    name = msg.text.replace("/view", "").strip()
+    files = [f for f in os.listdir(SLIDES_DIR) if name in f]
+    if not files:
+        await msg.reply("❌ Topilmadi")
+        return
+    path = os.path.join(SLIDES_DIR, files[-1])
+    await msg.reply_photo(types.FSInputFile(path))
+
+@dp.message(Command("list"))
+async def lst(msg):
+    files = os.listdir(SLIDES_DIR)
+    if not files:
+        await msg.reply("📭 Bo'sh")
+    else:
+        await msg.reply("\n".join(files[-10:]))
+
+async def main():
+    print("🤖 Bot ishga tushdi!")
+    await dp.start_polling(bot)
+
+if __name__ == "__main__":
+    asyncio.run(main())
